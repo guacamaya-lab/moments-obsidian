@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Moments harness</title>
+<style>
+  /* Rough stand-ins for Obsidian's theme variables. */
+  body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px;
+    --background-primary: #ffffff; --background-secondary: #f6f6f6; --background-modifier-border: #e0e0e0;
+    --text-normal: #222; --text-muted: #6b6b6b; --text-faint: #ababab; --text-accent: #7a5cf0; --text-error: #d33;
+    --interactive-accent: #7a5cf0; --size-4-3: 12px; --size-4-4: 16px; --font-ui-smaller: 12px; --font-ui-small: 13px; --font-ui-large: 18px; --font-interface: system-ui;
+    background: var(--background-primary); color: var(--text-normal); }
+  body.theme-dark { --background-primary: #1e1e1e; --background-secondary: #262626; --background-modifier-border: #363636;
+    --text-normal: #dadada; --text-muted: #999; --text-faint: #666; }
+  .shell { display: flex; height: 100vh; }
+  .note { flex: 1; padding: 24px; color: var(--text-muted); border-right: 1px solid var(--background-modifier-border); }
+  #sidebar { width: var(--w, 340px); background: var(--background-secondary); overflow: auto; }
+  #statusbar { position: fixed; right: 0; bottom: 0; padding: 4px 10px; font-size: 12px; color: var(--text-muted); background: var(--background-secondary); border-top-left-radius: 6px; }
+  button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--background-modifier-border); background: var(--background-primary); color: var(--text-normal); cursor: pointer; min-height: 30px; }
+  button.mod-cta { background: var(--interactive-accent); color: #fff; border-color: transparent; }
+  input[type=text] { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--background-modifier-border); background: var(--background-primary); color: var(--text-normal); box-sizing: border-box; }
+  #ribbon { display: none; }
+</style>
+<link rel="stylesheet" href="styles.css">
+</head><body>
+<div id="ribbon"></div>
+<div class="shell"><div class="note">A note in your vault…</div><div id="sidebar"></div></div>
+<div id="statusbar"></div><div id="notices" hidden></div>
+<script src="harness.js"></script>
+</body></html>

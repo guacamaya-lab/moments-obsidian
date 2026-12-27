@@ -1,0 +1,70 @@
+/* Moments for Obsidian. Follows the active Obsidian theme; the disc color comes from the timer. */
+.moments {
+  --m-accent: #c2372b; --m-soft: #f7dfdc;
+  --m-rim: color-mix(in srgb, var(--background-modifier-border) 60%, var(--background-primary));
+  --m-face: var(--background-primary);
+  --m-inner: var(--background-secondary);
+  padding: var(--size-4-4) var(--size-4-3);
+  container-type: inline-size;
+}
+.moments[data-color='sage'] { --m-accent: #4c7a5f; --m-soft: #dfe9e1; }
+.moments[data-color='ocean'] { --m-accent: #3b6f92; --m-soft: #dce8f0; }
+.moments[data-color='lavender'] { --m-accent: #7660a0; --m-soft: #e8e2f1; }
+.moments[data-color='golden'] { --m-accent: #8a6a12; --m-soft: #f1e8cf; }
+.moments[data-color='clay'] { --m-accent: #a8573c; --m-soft: #f1e0d8; }
+.theme-dark .moments { --m-accent: #f2877a; --m-soft: #3f2724; }
+.theme-dark .moments[data-color='sage'] { --m-accent: #7fb393; --m-soft: #2a3a31; }
+.theme-dark .moments[data-color='ocean'] { --m-accent: #77acd0; --m-soft: #24343f; }
+.theme-dark .moments[data-color='lavender'] { --m-accent: #b29fda; --m-soft: #312c3d; }
+.theme-dark .moments[data-color='golden'] { --m-accent: #d7b35a; --m-soft: #3a3322; }
+.theme-dark .moments[data-color='clay'] { --m-accent: #e09576; --m-soft: #3d2c25; }
+
+.moments-top { display: flex; align-items: center; gap: var(--size-4-4); }
+.moments-dial { flex: none; width: min(48cqw, 260px); height: auto; display: block; touch-action: none; cursor: grab; border-radius: 50%; }
+.moments-dial:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 3px; }
+.moments-side { flex: 1 1 0; min-width: 0; text-align: center; }
+.moments-rim { fill: var(--m-rim); }
+.moments-face { fill: var(--m-face); }
+.moments-inner { fill: var(--m-inner); transition: fill .8s ease; }
+.moments-tick { stroke: var(--text-faint); stroke-width: 1.2; }
+.moments-major { stroke: var(--text-muted); stroke-width: 2.4; }
+.moments-num { font-size: 15px; fill: var(--text-muted); font-weight: 600; font-family: var(--font-interface); }
+.moments.is-long .moments-num { opacity: 0; }
+.moments-wedge { fill: var(--m-accent); transition: fill .8s ease; }
+.moments-hub { fill: var(--text-normal); }
+.moments-hub-dot { fill: var(--m-face); }
+.moments.is-done .moments-inner { fill: var(--m-soft); }
+
+.moments-status { font-size: var(--font-ui-smaller); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.moments-clock { font-size: clamp(28px, 15cqw, 64px); line-height: 1.05; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; margin: 2px 0 10px; }
+.moments.is-done .moments-clock { color: var(--m-accent); }
+.moments.no-digits .moments-clock { display: none; }
+.moments-actions { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: nowrap; }
+.moments-actions button { white-space: nowrap; padding-inline: 10px; }
+.moments-start { display: inline-flex; align-items: center; gap: 6px; min-width: 44px; }
+.moments-start .moments-ico { display: inline-flex; }
+.moments-start .moments-ico svg { width: 14px; height: 14px; }
+.moments-reset.is-hidden { display: none; }
+
+.moments-label { width: 100%; margin-top: var(--size-4-4); }
+.moments-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--size-4-3); }
+.moments-preset { flex: 1 0 auto; font-size: var(--font-ui-small); }
+.moments-preset[aria-pressed='true'] { background: var(--m-soft); color: var(--text-normal); box-shadow: inset 0 0 0 1px var(--m-accent); }
+
+/* Side by side but tight: Start/Pause shows only its icon. */
+@container (max-width: 420px) { .moments-start-text { display: none; } }
+/* Narrow sidebar: stack the disc above the time. */
+@container (max-width: 300px) {
+  .moments-top { flex-direction: column; }
+  .moments-dial { width: min(80cqw, 240px); }
+}
+
+.moments-statusbar { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.moments-statusbar.is-hidden { display: none; }
+.moments-statusbar.is-paused { opacity: .65; }
+.moments-statusbar.is-done { color: var(--text-accent); font-weight: 600; }
+.moments-statusbar-ico { display: inline-flex; }
+.moments-statusbar-ico svg { width: 13px; height: 13px; }
+
+.moments-modal-input { width: 100%; font-size: var(--font-ui-large); }
+.moments-modal-error { color: var(--text-error); min-height: 1.2em; margin: 6px 0 0; }

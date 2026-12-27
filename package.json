@@ -1,0 +1,16 @@
+{
+  "name": "moments-timer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Moments Timer for Obsidian: a calm visual timer in the sidebar.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/engine.test.js",
+    "test:browser": "node test/harness/build-harness.mjs && node test/panel.browser.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

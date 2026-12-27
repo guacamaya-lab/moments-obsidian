@@ -1,0 +1,10 @@
+{
+  "id": "moments-timer",
+  "name": "Moments Timer",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Shows a calm visual timer: a shrinking disc in the sidebar, time left in the status bar, and commands to start, pause and add time.",
+  "author": "Guacamaya Lab",
+  "authorUrl": "https://guacamayalab.com",
+  "isDesktopOnly": false
+}
