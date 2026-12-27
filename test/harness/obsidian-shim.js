@@ -24,6 +24,7 @@ SVGElement.prototype.toggleClass = P.toggleClass;
 const ICONS = { play: '▶', pause: '❚❚', timer: '◔', 'rotate-ccw': '↺' };
 export function setIcon(el, name) { el.textContent = ICONS[name] || '•'; el.dataset.icon = name; }
 
+export const Platform = { isDesktopApp: true };
 export const notices = [];
 export class Notice { constructor(msg) { notices.push(msg); const n = document.getElementById('notices'); if (n) n.textContent = msg; } }
 
@@ -51,6 +52,8 @@ class Workspace {
   getLeavesOfType(t) { return this.leaves.filter((l) => l.type === t); }
   getRightLeaf() { const l = new Leaf(this); this.leaves.push(l); return l; }
   revealLeaf() {}
+  iterateAllLeaves(f) { this.leaves.forEach(f); }
+  on(name, f) { (this.handlers ??= {})[name] = f; return {}; }
 }
 
 export class Plugin {
@@ -64,4 +67,5 @@ export class Plugin {
   addSettingTab(t) { this.settingTab = t; }
   registerDomEvent(el, ev, fn, opts) { el.addEventListener(ev, fn, opts); }
   registerInterval(id) { return id; }
+  registerEvent() {}
 }

@@ -62,6 +62,51 @@ await page.keyboard.press('ArrowUp');
 await page.waitForTimeout(700);
 assert.equal(await text('.moments-clock'), '17:00');
 
+// A key change that is still waiting: Start applies it, a preset or closing the panel drops it.
+await page.locator('.moments-dial').focus();
+await page.keyboard.press('ArrowUp');
+await page.click('.moments-start');
+assert.match(await text('.moments-clock'), /^(18:00|17:59)$/);
+await page.click('.moments-start');
+await page.locator('.moments-dial').focus();
+await page.keyboard.press('ArrowUp');
+await page.getByRole('button', { name: '10 min' }).click();
+await page.waitForTimeout(700);
+assert.equal(await text('.moments-clock'), '10:00');
+await page.locator('.moments-dial').focus();
+await page.keyboard.press('End');
+await page.evaluate(() => window.plugin.commands['start-5'].callback());
+await page.waitForTimeout(700);
+assert.match(await text('.moments-clock'), /^(05:00|04:59)$/, 'a command also drops it');
+await page.locator('.moments-dial').focus();
+await page.keyboard.press('End');
+await page.evaluate(() => window.plugin.app.workspace.leaves[0].view.onClose());
+await page.waitForTimeout(700);
+assert.equal(await page.evaluate(() => window.plugin.engine.state.duration), 5 * 60000);
+await ready();
+await page.locator('.moments-dial').focus();
+
+// The chime unlocks from the keyboard alone, moves to a popout's window, and closes on unload.
+await page.evaluate(() => window.plugin.chime.close());
+await page.keyboard.press('ArrowUp');
+await page.waitForFunction(() => window.plugin.chime.unlocked);
+await page.waitForTimeout(600);
+const [popout] = await Promise.all([
+  page.waitForEvent('popup'),
+  page.evaluate(() => { window.pop = window.open('about:blank', '', 'width=300,height=300'); window.plugin.app.workspace.handlers['window-open'](null, window.pop); window.plugin.chime.close(); }),
+]);
+await popout.mouse.click(50, 50);
+await page.waitForFunction(() => window.plugin.chime.unlocked && window.plugin.chime.win === window.pop);
+await popout.close();
+assert.equal(await page.evaluate(() => window.plugin.chime.unlocked), false);
+assert.equal(await page.evaluate(() => window.plugin.chime.play() && window.plugin.chime.win === window), true, 'chime falls back to the main window');
+await page.evaluate(() => window.plugin.chime.close());
+await page.keyboard.press('ArrowDown');
+await page.waitForFunction(() => window.plugin.chime.unlocked && window.plugin.chime.win === window);
+await page.evaluate(() => window.plugin.onunload());
+assert.equal(await page.evaluate(() => window.plugin.chime.ctx), null);
+await page.evaluate(() => window.plugin.act({ op: 'reset' }));
+
 // Label, commands, and the "Start a timer for…" box.
 await page.fill('.moments-label', 'Deep work');
 await page.locator('.moments-label').press('Enter');
@@ -106,6 +151,12 @@ const dial = await page.locator('.moments-dial').boundingBox();
 const clock = await page.locator('.moments-clock').boundingBox();
 assert.ok(clock.y > dial.y + dial.height - 1, 'narrow sidebar stacks the time under the disc');
 if (shots) await page.screenshot({ path: `${shots}/panel-narrow.png` });
+
+// Bad saved settings fall back to the defaults.
+await page.evaluate(() => localStorage.setItem('plugin-data', JSON.stringify({ settings: { defaultMinutes: 'abc', color: 7, sound: 'no' } })));
+await ready();
+assert.equal(await text('.moments-clock'), '25:00');
+assert.deepEqual(await page.evaluate(() => [window.plugin.settings.color, window.plugin.settings.sound]), ['red', true]);
 
 assert.deepEqual(errors, []);
 await browser.close();

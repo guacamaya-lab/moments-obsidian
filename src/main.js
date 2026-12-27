@@ -1,4 +1,4 @@
-import { Plugin, Notice, Modal, Setting, PluginSettingTab, setIcon } from 'obsidian';
+import { Plugin, Notice, Modal, Setting, PluginSettingTab, Platform, setIcon } from 'obsidian';
 import { parseDuration, durationSlug, COLORS, MINUTE, DEFAULT_DURATION } from './core/index.js';
 import { Chime } from './sound.js';
 import { Engine } from './engine.js';
@@ -15,10 +15,28 @@ export const DEFAULT_SETTINGS = {
 
 const COLOR_NAMES = { red: 'Red', sage: 'Sage', ocean: 'Ocean', lavender: 'Lavender', golden: 'Golden', clay: 'Clay' };
 
+/** Saved settings with anything missing or invalid replaced by its default. */
+export function cleanSettings(saved) {
+  const s = { ...DEFAULT_SETTINGS };
+  if (!saved || typeof saved !== 'object') return s;
+  for (const key of ['sound', 'systemNotification', 'statusBar', 'showDigits']) {
+    if (typeof saved[key] === 'boolean') s[key] = saved[key];
+  }
+  if (COLORS.includes(saved.color)) s.color = saved.color;
+  if (isMinutes(saved.defaultMinutes)) s.defaultMinutes = saved.defaultMinutes;
+  return s;
+}
+
+const isMinutes = (n) => Number.isInteger(n) && n >= 1 && n <= 1440;
+
+/** System notifications only work in the desktop app. */
+const canNotify = () => Platform.isDesktopApp && typeof Notification !== 'undefined'
+  && typeof Notification.requestPermission === 'function';
+
 export default class MomentsPlugin extends Plugin {
   async onload() {
     const data = (await this.loadData()) || {};
-    this.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+    this.settings = cleanSettings(data.settings);
     this.chime = new Chime();
     this.engine = new Engine({
       state: data.timer,
@@ -53,28 +71,56 @@ export default class MomentsPlugin extends Plugin {
     }
 
     this.addSettingTab(new MomentsSettingTab(this.app, this));
-    // Web Audio needs one user gesture before it can play; any click in Obsidian counts.
-    this.registerDomEvent(activeDocument, 'pointerdown', () => this.settings.sound && !this.chime.unlocked && this.chime.unlock(), { capture: true });
+    this.listenForGestures();
     this.registerInterval(window.setInterval(() => this.loop(), 250));
     this.loop();
   }
 
   onunload() {
-    // Obsidian keeps the panel's place in the layout; nothing else to clean up.
+    // Obsidian keeps the panel's place in the layout and removes our events and interval.
+    this.chime.close();
   }
 
+  /** Web Audio needs one user gesture before it can play; a click or key press in any Obsidian window counts. */
+  listenForGestures() {
+    const seen = new WeakSet();
+    const listen = (doc) => {
+      if (!doc || seen.has(doc)) return;
+      seen.add(doc);
+      const unlock = () => {
+        if (this.settings.sound && !this.chime.unlocked) this.chime.unlock(doc.defaultView ?? window);
+      };
+      // Touch counts as a gesture on release, not on press.
+      for (const type of ['pointerdown', 'pointerup', 'keydown']) this.registerDomEvent(doc, type, unlock, { capture: true });
+    };
+    listen(activeDocument);
+    this.app.workspace.iterateAllLeaves((leaf) => listen(leaf.view?.containerEl?.ownerDocument));
+    this.registerEvent(this.app.workspace.on('window-open', (_, win) => listen(win.document)));
+  }
+
+  /** The open panels. A panel Obsidian hasn't loaded yet has none of our methods. */
+  panels() {
+    return this.app.workspace.getLeavesOfType(VIEW_TYPE).map((leaf) => leaf.view).filter((v) => v instanceof MomentsView);
+  }
+
+  // A key change on the disc waits a moment before it applies. Anything that sets a new time drops it;
+  // starting or adding time applies it first.
   act(cmd) {
+    if (cmd.op === 'reset') this.panels().forEach((v) => v.cancelKeys());
+    if (cmd.op === 'add') this.panels().forEach((v) => v.applyKeys());
     const changed = this.engine.act(cmd);
     this.refresh();
     return changed;
   }
 
   toggle() {
+    this.panels().forEach((v) => v.applyKeys());
     this.engine.toggle();
     this.refresh();
   }
 
   setDuration(ms, opts) {
+    this.panels().forEach((v) => v.cancelKeys());
     this.engine.setDuration(ms, opts);
     this.refresh();
   }
@@ -99,7 +145,7 @@ export default class MomentsPlugin extends Plugin {
     this.statusEl.toggleClass('is-done', v.finished);
     const text = v.finished ? "Time's up" : v.clock;
     if (this.statusText.textContent !== text) this.statusText.textContent = text;
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) leaf.view?.render?.();
+    for (const view of this.panels()) view.render();
   }
 
   finished(state, quiet) {
@@ -108,11 +154,11 @@ export default class MomentsPlugin extends Plugin {
     const what = state.label ? `${state.label}: time's up` : `Time's up (${durationSlug(state.duration)})`;
     new Notice(what, 8000);
     if (this.settings.sound) this.chime.play();
-    if (this.settings.systemNotification && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    if (this.settings.systemNotification && canNotify() && Notification.permission === 'granted') {
       try {
         new Notification('Moments', { body: what, silent: true });
       } catch {
-        // Mobile and some systems don't allow notifications from here; the notice above is enough.
+        // Some systems don't allow notifications from here; the notice above is enough.
       }
     }
   }
@@ -191,23 +237,24 @@ class MomentsSettingTab extends PluginSettingTab {
         await changed();
       });
     });
-    new Setting(containerEl).setName('Default length (minutes)').setDesc('Used when the timer is first created.').addText((t) =>
+    new Setting(containerEl).setName('Default length (minutes)').setDesc('Also changes the current timer if it has not been started.').addText((t) =>
       t.setValue(String(s.defaultMinutes)).onChange(async (v) => {
         const n = Number(v);
-        if (Number.isInteger(n) && n >= 1 && n <= 1440) {
+        if (isMinutes(n)) {
           s.defaultMinutes = n;
+          p.engine.setDefault(n * MINUTE);
           await changed();
         }
       }));
     new Setting(containerEl).setName('Chime when time is up').setDesc('A soft sound. Obsidian must be open; a sleeping device may miss it.').addToggle((t) =>
       t.setValue(s.sound).onChange(async (v) => {
         s.sound = v;
-        if (v) p.chime.unlock();
+        if (v) p.chime.unlock(containerEl.ownerDocument.defaultView ?? window);
         await changed();
       }));
-    new Setting(containerEl).setName('System notification').setDesc('Also show a desktop notification when time is up (desktop only).').addToggle((t) =>
+    if (canNotify()) new Setting(containerEl).setName('System notification').setDesc('Also show a desktop notification when time is up.').addToggle((t) =>
       t.setValue(s.systemNotification).onChange(async (v) => {
-        if (v && typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+        if (v && Notification.permission !== 'granted') {
           const res = await Notification.requestPermission().catch(() => 'denied');
           if (res !== 'granted') {
             new Notice('Notifications are blocked for Obsidian in your system settings.');

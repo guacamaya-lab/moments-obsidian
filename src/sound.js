@@ -1,33 +1,43 @@
 /**
  * Gentle chime made with Web Audio, so there is nothing to download.
- * Browsers only allow audio after a user gesture in each tab, so every participant
- * has to unlock it themselves; the UI offers an explicit button for that.
+ * Browsers only allow audio after a user gesture, and count gestures per window,
+ * so the audio belongs to the window that was used (the main one or a popout).
  */
 export class Chime {
   constructor() {
     this.ctx = null;
-  }
-
-  get supported() {
-    return typeof window !== 'undefined' && !!(window.AudioContext || window.webkitAudioContext);
+    this.win = null;
   }
 
   get unlocked() {
-    return !!this.ctx && this.ctx.state === 'running';
+    return !!this.ctx && !this.win.closed && this.ctx.state === 'running';
   }
 
-  /** Call from inside a user gesture. */
-  unlock() {
-    if (!this.supported) return Promise.resolve(false);
+  /** Call from inside a user gesture, with the window it happened in. */
+  unlock(win = window) {
+    if (this.unlocked) return Promise.resolve(true);
+    const Audio = win.AudioContext || win.webkitAudioContext;
+    if (!Audio) return Promise.resolve(false);
     try {
-      this.ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (this.win !== win) this.close();
+      this.win = win;
+      this.ctx ??= new Audio();
       return this.ctx.resume().then(() => this.unlocked, () => false);
     } catch {
       return Promise.resolve(false);
     }
   }
 
+  /** Release the audio device. A later unlock() starts again. */
+  close() {
+    this.ctx?.close().catch(() => {});
+    this.ctx = null;
+    this.win = null;
+  }
+
   play({ quiet = false } = {}) {
+    // The popout that had the audio was closed: use the main window instead.
+    if (this.win?.closed) this.unlock();
     const ctx = this.ctx;
     if (!ctx) return false;
     if (ctx.state !== 'running') ctx.resume().catch(() => {});

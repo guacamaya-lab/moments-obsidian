@@ -1,9 +1,7 @@
-# Publish a GitHub release (or push a tag) named like manifest.json's version, e.g. 1.0.1.
+# Publish a GitHub release with a tag named like manifest.json's version, e.g. 1.0.1.
 # This builds the plugin and attaches main.js, manifest.json and styles.css, which is where Obsidian installs from.
 name: Release
 on:
-  push:
-    tags: ['*']
   release:
     types: [published]
 permissions:
@@ -21,12 +19,7 @@ jobs:
       - run: npm run build
       - name: Check tag matches manifest version
         run: test "$(node -p "require('./manifest.json').version")" = "${GITHUB_REF_NAME}"
-      - name: Publish release
+      - name: Attach files to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" main.js manifest.json styles.css --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --title "$GITHUB_REF_NAME" --notes "See README for what changed."
-          fi
+        run: gh release upload "$GITHUB_REF_NAME" main.js manifest.json styles.css --clobber

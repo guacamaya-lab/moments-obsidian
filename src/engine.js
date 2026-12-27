@@ -1,10 +1,18 @@
 import {
   createTimer, applyCommand, normalizeCommand, isTimerState, remainingAt, isFinished, isTicking,
-  formatClock, MINUTE,
+  formatClock, sanitizeLabel, MINUTE, MAX_DURATION,
 } from './core/index.js';
 
-/** A finish older than this (e.g. Obsidian was closed) is shown quietly: no chime, no notice. */
+/** A finish older than this (e.g. the computer was asleep) is shown quietly: no chime, no notice. */
 export const QUIET_AFTER = MINUTE;
+
+/** A saved timer that is safe to use, or null. Stricter than isTimerState: times must also be in range. */
+export function restoreState(s, now) {
+  if (!isTimerState(s)) return null;
+  if (s.remaining < 0 || s.remaining > MAX_DURATION) return null;
+  if (s.status === 'running' && s.endsAt > now + MAX_DURATION) return null;
+  return { ...s, label: sanitizeLabel(s.label) };
+}
 
 /**
  * One local timer for the plugin. Pure logic plus a clock, so it can be tested without Obsidian.
@@ -19,11 +27,9 @@ export class Engine {
     this.now = now;
     this.onChange = onChange;
     this.onFinish = onFinish;
-    this.state = isTimerState(state) ? { ...state } : createTimer({ duration, color });
-    // Remember finishes already announced, so a reload doesn't chime twice.
-    this.announced = isFinished(this.state, now()) && now() - this.state.endsAt > QUIET_AFTER
-      ? this.state.endsAt
-      : null;
+    this.state = restoreState(state, now()) ?? createTimer({ duration, color });
+    // Already over when loaded: it was announced before a reload, or ended while Obsidian was closed.
+    this.announced = isFinished(this.state, now()) ? this.state.endsAt : null;
   }
 
   /** Apply a command ({ op: 'start' } etc.). Returns true when the state changed. */
@@ -44,6 +50,13 @@ export class Engine {
   setDuration(ms, { start = false } = {}) {
     const keep = isTicking(this.state, this.now());
     return this.act({ op: 'set', duration: ms, autostart: start || keep });
+  }
+
+  /** Use a new default length, unless the timer was started or is paused. */
+  setDefault(ms) {
+    const st = this.state;
+    if (st.status !== 'ready' || st.remaining !== st.duration) return false;
+    return this.setDuration(ms);
   }
 
   /** Call often (a few times a second). Fires onFinish once per finish. */

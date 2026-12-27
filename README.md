@@ -18,9 +18,9 @@ It is the Obsidian version of [Moments](https://moments.guacamayalab.com), a fre
 ## Settings
 
 - **Color**: red, sage, ocean, lavender, golden or clay. Each has a light and a dark version that follows your theme.
-- **Default length**: used when the timer is first created.
+- **Default length**: the length of a new timer. Changing it also changes the current timer if it hasn't been started.
 - **Chime when time is up**: on by default.
-- **System notification**: off by default; asks your system for permission when turned on.
+- **System notification** (desktop only): off by default; asks your system for permission when turned on.
 - **Show in status bar**: on by default.
 - **Show digits in the panel**: turn off to see only the disc.
 
@@ -33,7 +33,7 @@ By hand: download `main.js`, `manifest.json` and `styles.css` from the [latest r
 ## Limits
 
 - The chime and notices need Obsidian to be open. A sleeping computer or phone may miss them.
-- Sound can only play after your first click in Obsidian (a browser rule); any click counts.
+- Sound can only play after your first click or key press in Obsidian (a browser rule).
 - One timer per vault. Shared timers, like rooms on the Moments website, are not in the plugin.
 
 ## Development

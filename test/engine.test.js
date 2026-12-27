@@ -53,14 +53,48 @@ test('finish fires once, loud when live and quiet after a long absence', () => {
   again.tick();
   assert.deepEqual(calls, [false]);
 
-  // Reloaded just after it finished (Obsidian restarted): announced, but quietly only if old.
+  // Reloaded just after it finished, or it finished while Obsidian was closed: no late chime either.
   const c2 = clock();
   const e2 = new Engine({ duration: 60_000, now: () => c2.now() });
   e2.toggle();
   c2.t += 70_000;
   const reloaded = new Engine({ state: e2.state, now: () => c2.now(), onFinish: (_, quiet) => calls.push(quiet) });
   reloaded.tick();
+  assert.deepEqual(calls, [false]);
+  assert.equal(reloaded.view().finished, true);
+
+  // Restarting that finished timer announces its next finish as usual.
+  reloaded.toggle();
+  c2.t += 61_000;
+  reloaded.tick();
   assert.deepEqual(calls, [false, false]);
+
+  // Still open but asleep when it ended: announced quietly.
+  reloaded.toggle();
+  c2.t += 60_000 + QUIET_AFTER + 1;
+  reloaded.tick();
+  assert.deepEqual(calls, [false, false, true]);
+});
+
+test('out-of-range saved times fall back to a fresh timer', () => {
+  const good = new Engine({ duration: 25 * MIN, now: () => 0 }).state;
+  const load = (s) => new Engine({ state: { ...good, ...s }, duration: 5 * MIN, now: () => 0 }).view().clock;
+  assert.equal(load({}), '25:00');
+  assert.equal(load({ status: 'paused', remaining: -5 }), '05:00');
+  assert.equal(load({ status: 'paused', remaining: 1e15 }), '05:00');
+  assert.equal(load({ status: 'running', endsAt: 1e15 }), '05:00');
+});
+
+test('a new default length only changes a timer that was not started', () => {
+  const c = clock();
+  const e = new Engine({ duration: 25 * MIN, now: () => c.now() });
+  assert.equal(e.setDefault(10 * MIN), true);
+  assert.equal(e.view().clock, '10:00');
+  e.toggle();
+  assert.equal(e.setDefault(5 * MIN), false);
+  e.toggle();
+  assert.equal(e.setDefault(5 * MIN), false);
+  assert.equal(e.view().clock, '10:00');
 });
 
 test('saved state survives a reload; bad saved data falls back to a fresh timer', () => {

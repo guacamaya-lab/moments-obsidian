@@ -12,7 +12,8 @@ export class MomentsView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
-    this.preview = null; // minutes while dragging the disc
+    this.preview = null; // minutes while dragging the disc or using its keys
+    this.keyTimer = null; // set while a key change waits to be applied
   }
 
   getViewType() { return VIEW_TYPE; }
@@ -69,7 +70,24 @@ export class MomentsView extends ItemView {
   }
 
   async onClose() {
+    this.cancelKeys();
     this.contentEl.empty();
+  }
+
+  /** Drop a key change that hasn't been applied yet. */
+  cancelKeys() {
+    if (this.keyTimer === null) return;
+    window.clearTimeout(this.keyTimer);
+    this.keyTimer = null;
+    this.preview = null;
+  }
+
+  /** Apply a waiting key change now. */
+  applyKeys() {
+    if (this.keyTimer === null) return;
+    const m = this.preview;
+    this.cancelKeys();
+    if (m) this.plugin.setDuration(m * MINUTE);
   }
 
   bindDial() {
@@ -78,6 +96,7 @@ export class MomentsView extends ItemView {
     dial.addEventListener('pointerdown', (e) => {
       if (e.button > 0) return;
       e.preventDefault();
+      this.cancelKeys();
       dial.setPointerCapture(e.pointerId);
       dial.focus({ preventScroll: true });
       const m = minutesAt(e.clientX, e.clientY, dial.getBoundingClientRect());
@@ -101,8 +120,8 @@ export class MomentsView extends ItemView {
     };
     dial.addEventListener('pointerup', end);
     dial.addEventListener('pointercancel', end);
-    let keyTimer = null;
     dial.addEventListener('keydown', (e) => {
+      if (drag) return;
       const steps = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 };
       const cur = this.preview ?? Math.max(1, Math.round(this.plugin.engine.state.duration / MINUTE));
       let m;
@@ -114,12 +133,8 @@ export class MomentsView extends ItemView {
       this.preview = Math.max(1, Math.min(60, m));
       this.render();
       // Key repeats become one command.
-      window.clearTimeout(keyTimer);
-      keyTimer = window.setTimeout(() => {
-        const v = this.preview;
-        this.preview = null;
-        if (v) this.plugin.setDuration(v * MINUTE);
-      }, 500);
+      window.clearTimeout(this.keyTimer);
+      this.keyTimer = window.setTimeout(() => this.applyKeys(), 500);
     });
   }
 
