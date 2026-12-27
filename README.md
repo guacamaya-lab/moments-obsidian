@@ -48,7 +48,7 @@ npm run build     # makes main.js
 
 The timer logic in `src/core/` is copied from the Moments website's shared code, so both behave the same.
 
-To release: set the same version in `manifest.json`, `package.json` and `versions.json`, commit, then push a tag with that version (for example `1.0.1`). The release workflow builds the plugin and attaches the three files.
+To release: set the same version in `manifest.json`, `package.json` and `versions.json` and commit. Then on GitHub, publish a new release with a tag named exactly that version (for example `1.0.1`). The release workflow builds the plugin and attaches the three files.
 
 ## License
 
