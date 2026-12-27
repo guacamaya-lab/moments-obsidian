@@ -1,6 +1,6 @@
 {
   "name": "moments-timer",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Moments Timer for Obsidian: a calm visual timer in the sidebar.",
