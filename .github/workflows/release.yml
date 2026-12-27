@@ -1,9 +1,11 @@
-# Push a tag that matches manifest.json's version (e.g. 1.0.1) to build and publish a release
-# with main.js, manifest.json and styles.css attached, which is where Obsidian installs from.
+# Publish a GitHub release (or push a tag) named like manifest.json's version, e.g. 1.0.1.
+# This builds the plugin and attaches main.js, manifest.json and styles.css, which is where Obsidian installs from.
 name: Release
 on:
   push:
     tags: ['*']
+  release:
+    types: [published]
 permissions:
   contents: write
 jobs:
