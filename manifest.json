@@ -1,9 +1,9 @@
 {
   "id": "moments-timer",
   "name": "Moments Timer",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": "1.4.0",
-  "description": "Shows a calm visual timer for focus or pomodoro sessions: a shrinking disc in the sidebar, time left in the status bar, and commands to start, pause and add time.",
+  "description": "Shows time as a shrinking colored disc: a calm visual timer in the sidebar for focus or pomodoro sessions, with time left in the status bar.",
   "author": "Guacamaya Lab",
   "authorUrl": "https://guacamayalab.com",
   "isDesktopOnly": false
