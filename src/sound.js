@@ -1,3 +1,6 @@
+/** A chime this many milliseconds late is worse than none. */
+const LATE = 5000;
+
 /**
  * Gentle chime made with Web Audio, so there is nothing to download.
  * Browsers only allow audio after a user gesture, and count gestures per window,
@@ -40,7 +43,16 @@ export class Chime {
     if (this.win?.closed) this.unlock();
     const ctx = this.ctx;
     if (!ctx) return false;
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (ctx.state === 'running') this.ring(ctx, quiet);
+    else {
+      // Audio can be asleep or still locked. Skip the chime if it only wakes much later.
+      const asked = Date.now();
+      ctx.resume().then(() => Date.now() - asked < LATE && this.ring(ctx, quiet), () => {});
+    }
+    return true;
+  }
+
+  ring(ctx, quiet) {
     const notes = quiet ? [659.25] : [523.25, 659.25, 783.99];
     const peak = quiet ? 0.06 : 0.14;
     notes.forEach((f, i) => {
@@ -56,6 +68,5 @@ export class Chime {
       o.start(t);
       o.stop(t + 1.85);
     });
-    return true;
   }
 }

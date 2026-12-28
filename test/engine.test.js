@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine, QUIET_AFTER } from '../src/engine.js';
-import { minutesAt, wedgePath } from '../src/dial.js';
+import { dialAt, follow, toMinutes, wedgePath } from '../src/dial.js';
 
 const MIN = 60000;
 const clock = (t = 1_000_000) => ({ t, now() { return this.t; } });
@@ -128,10 +128,12 @@ test('invalid commands throw instead of corrupting state', () => {
 
 test('dial helpers', () => {
   const rect = { left: 0, top: 0, width: 200, height: 200 };
-  assert.equal(minutesAt(200, 100, rect), 15);
-  assert.equal(minutesAt(100, 200, rect), 30);
-  assert.equal(minutesAt(99, 1, rect, 58), 60); // no wrap to 0 while dragging past 12
-  assert.equal(minutesAt(101, 1, rect, 2), 1);
+  assert.equal(toMinutes(dialAt(200, 100, rect)), 15);
+  assert.equal(toMinutes(dialAt(100, 200, rect)), 30);
+  assert.equal(toMinutes(dialAt(101, 1, rect)), 1);
+  const drag = (from, ...stops) => stops.map((at) => toMinutes(from = follow(from, at)));
+  assert.deepEqual(drag(58, 1, 16, 31, 16, 59, 50), [60, 60, 60, 60, 59, 50]); // stays at 60 past 12 o'clock, and back
+  assert.deepEqual(drag(2, 59, 44, 59, 3), [1, 1, 1, 3]);
   assert.equal(wedgePath(0), '');
   assert.match(wedgePath(0.25), /^M230 230 L230 66 A164 164 0 0 1 394\.00 230\.00 Z$/);
 });

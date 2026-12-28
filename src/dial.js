@@ -10,15 +10,19 @@ export function wedgePath(frac) {
   return `M${C} ${C} L${C} ${C - R} A${R} ${R} 0 ${a > Math.PI ? 1 : 0} 1 ${(C + R * Math.sin(a)).toFixed(2)} ${(C - R * Math.cos(a)).toFixed(2)} Z`;
 }
 
-/** Minutes (1–60) under a pointer, without wrapping across 12 o'clock while dragging. */
-export function minutesAt(x, y, rect, last = null) {
-  let a = Math.atan2(x - rect.left - rect.width / 2, -(y - rect.top - rect.height / 2));
-  if (a < 0) a += Math.PI * 2;
-  let m = Math.round((a / (Math.PI * 2)) * 60);
-  if (last != null && last >= 45 && m <= 15) m = 60;
-  if (last != null && last <= 15 && m >= 45) m = 1;
-  return Math.max(1, Math.min(60, m));
+/** Where a pointer is on the dial: 0 up to 60, clockwise from 12 o'clock. */
+export function dialAt(x, y, rect) {
+  const a = Math.atan2(x - rect.left - rect.width / 2, -(y - rect.top - rect.height / 2));
+  return ((a < 0 ? a + Math.PI * 2 : a) / (Math.PI * 2)) * 60;
 }
+
+/** Follow a drag to a new dial position the short way round, so passing 12 o'clock goes past 60 or below 0. */
+export function follow(total, at) {
+  return total + (((at - total) % 60) + 90) % 60 - 30;
+}
+
+/** Whole minutes the dial can show (1–60). */
+export const toMinutes = (total) => Math.max(1, Math.min(60, Math.round(total)));
 
 export function buildDial(doc) {
   const el = (tag, attrs) => {

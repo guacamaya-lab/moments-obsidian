@@ -1,8 +1,10 @@
 import { ItemView, setIcon } from 'obsidian';
-import { MINUTE } from './core/index.js';
-import { buildDial, wedgePath, minutesAt } from './dial.js';
+import { MINUTE, SECOND } from './core/index.js';
+import { buildDial, wedgePath, dialAt, follow, toMinutes } from './dial.js';
 
 export const VIEW_TYPE = 'moments-timer';
+/** Pixels the pointer must move before it changes a timer that was already started. */
+const DRAG_MIN = 5;
 export const PRESETS = [5, 10, 15, 25, 45, 60];
 
 const STATUS = { ready: 'Ready', running: 'In progress', paused: 'Paused', done: "Time's up" };
@@ -94,20 +96,25 @@ export class MomentsView extends ItemView {
     const dial = this.dial;
     let drag = null;
     dial.addEventListener('pointerdown', (e) => {
-      if (e.button > 0) return;
+      if (drag || e.button > 0) return;
       e.preventDefault();
       this.cancelKeys();
       dial.setPointerCapture(e.pointerId);
       dial.focus({ preventScroll: true });
-      const m = minutesAt(e.clientX, e.clientY, dial.getBoundingClientRect());
-      drag = { id: e.pointerId, last: m };
-      this.preview = m;
+      const total = dialAt(e.clientX, e.clientY, dial.getBoundingClientRect());
+      // A stray click must not change a timer in progress; dragging still does.
+      const waiting = ['running', 'paused'].includes(this.plugin.engine.view().status);
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, total, waiting };
+      if (waiting) return;
+      this.preview = toMinutes(total);
       this.render();
     });
     dial.addEventListener('pointermove', (e) => {
       if (!drag || drag.id !== e.pointerId) return;
-      drag.last = minutesAt(e.clientX, e.clientY, dial.getBoundingClientRect(), drag.last);
-      this.preview = drag.last;
+      if (drag.waiting && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_MIN) return;
+      drag.waiting = false;
+      drag.total = follow(drag.total, dialAt(e.clientX, e.clientY, dial.getBoundingClientRect()));
+      this.preview = toMinutes(drag.total);
       this.render();
     });
     const end = (e) => {
@@ -115,13 +122,14 @@ export class MomentsView extends ItemView {
       drag = null;
       const m = this.preview;
       this.preview = null;
-      if (e.type !== 'pointercancel' && m) this.plugin.setDuration(m * MINUTE);
+      if (e.type === 'pointerup' && m) this.plugin.setDuration(m * MINUTE);
       this.render();
     };
     dial.addEventListener('pointerup', end);
     dial.addEventListener('pointercancel', end);
+    dial.addEventListener('lostpointercapture', end);
     dial.addEventListener('keydown', (e) => {
-      if (drag) return;
+      if (drag || e.ctrlKey || e.metaKey || e.altKey) return;
       const steps = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 };
       const cur = this.preview ?? Math.max(1, Math.round(this.plugin.engine.state.duration / MINUTE));
       let m;
@@ -153,9 +161,9 @@ export class MomentsView extends ItemView {
     const shown = this.preview != null ? `${String(this.preview).padStart(2, '0')}:00` : v.clock;
     if (this.clockEl.textContent !== shown) this.clockEl.textContent = shown;
     this.statusEl.textContent = st.label ? `${STATUS[v.status]} · ${st.label}` : STATUS[v.status];
-    const mins = Math.round(st.duration / MINUTE);
-    this.dial.setAttribute('aria-valuenow', String(this.preview ?? Math.min(60, mins)));
-    this.dial.setAttribute('aria-valuetext', `${this.preview ?? mins} minutes`);
+    const mins = this.preview ?? Math.round(st.duration / MINUTE);
+    this.dial.setAttribute('aria-valuenow', String(Math.max(1, Math.min(60, mins))));
+    this.dial.setAttribute('aria-valuetext', mins ? `${mins} minutes` : `${Math.round(st.duration / SECOND)} seconds`);
 
     const label = v.ticking ? 'Pause' : st.status === 'paused' ? 'Resume' : 'Start';
     if (this.startBtn.dataset.state !== label) {

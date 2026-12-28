@@ -62,6 +62,34 @@ await page.keyboard.press('ArrowUp');
 await page.waitForTimeout(700);
 assert.equal(await text('.moments-clock'), '17:00');
 
+// Dragging well past 12 o'clock stays at 60.
+await page.mouse.move(cx - box.width * 0.3, cy);
+await page.mouse.down();
+await page.mouse.move(cx, cy - box.height * 0.3, { steps: 6 });
+await page.mouse.move(cx + box.width * 0.3, cy, { steps: 6 });
+await page.mouse.move(cx, cy + box.height * 0.3, { steps: 6 });
+assert.equal(await text('.moments-clock'), '60:00');
+await page.mouse.up();
+
+// Shortcuts such as Cmd+arrow are left alone.
+await page.locator('.moments-dial').focus();
+await page.keyboard.press('Meta+ArrowDown');
+await page.keyboard.press('Control+ArrowDown');
+await page.waitForTimeout(600);
+assert.equal(await page.evaluate(() => window.plugin.engine.state.duration), 60 * 60000);
+
+// A click on the disc doesn't change a timer in progress, dragging does.
+await page.click('.moments-start');
+await page.mouse.click(cx + box.width * 0.3, cy);
+assert.match(await text('.moments-clock'), /^(1:00:00|60:00|59:5\d)$/);
+await page.mouse.move(cx + box.width * 0.3, cy);
+await page.mouse.down();
+await page.mouse.move(cx, cy + box.height * 0.3, { steps: 6 });
+await page.mouse.up();
+assert.match(await text('.moments-clock'), /^(30:00|29:5\d)$/);
+await page.click('.moments-start');
+await page.evaluate(() => window.plugin.setDuration(17 * 60000));
+
 // A key change that is still waiting: Start applies it, a preset or closing the panel drops it.
 await page.locator('.moments-dial').focus();
 await page.keyboard.press('ArrowUp');
@@ -151,6 +179,11 @@ const dial = await page.locator('.moments-dial').boundingBox();
 const clock = await page.locator('.moments-clock').boundingBox();
 assert.ok(clock.y > dial.y + dial.height - 1, 'narrow sidebar stacks the time under the disc');
 if (shots) await page.screenshot({ path: `${shots}/panel-narrow.png` });
+
+// The time box uses the default length when left empty.
+await page.evaluate(() => { window.plugin.settings.defaultMinutes = 12; window.plugin.commands.set.callback(); });
+await page.locator('.moments-modal-input').press('Enter');
+assert.match(await text('.moments-clock'), /^(12:00|11:59)$/);
 
 // Bad saved settings fall back to the defaults.
 await page.evaluate(() => localStorage.setItem('plugin-data', JSON.stringify({ settings: { defaultMinutes: 'abc', color: 7, sound: 'no' } })));

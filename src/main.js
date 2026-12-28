@@ -73,7 +73,7 @@ export default class MomentsPlugin extends Plugin {
     this.addSettingTab(new MomentsSettingTab(this.app, this));
     this.listenForGestures();
     this.registerInterval(window.setInterval(() => this.loop(), 250));
-    this.loop();
+    this.refresh();
   }
 
   onunload() {
@@ -134,7 +134,8 @@ export default class MomentsPlugin extends Plugin {
 
   loop() {
     this.engine.tick();
-    this.refresh();
+    // Nothing on screen moves unless time is passing; every other change refreshes itself.
+    if (this.engine.view().ticking) this.refresh();
   }
 
   refresh() {
@@ -189,10 +190,11 @@ class DurationModal extends Modal {
     const { contentEl } = this;
     this.setTitle?.('Start a timer');
     contentEl.createEl('p', { text: 'Type a time: 25, 10m, 1:30, 1h15 or 90s.', cls: 'setting-item-description' });
-    const input = contentEl.createEl('input', { type: 'text', cls: 'moments-modal-input', attr: { placeholder: '25', 'aria-label': 'Timer length' } });
+    const usual = String(this.plugin.settings.defaultMinutes);
+    const input = contentEl.createEl('input', { type: 'text', cls: 'moments-modal-input', attr: { placeholder: usual, 'aria-label': 'Timer length' } });
     const error = contentEl.createEl('p', { cls: 'moments-modal-error' });
     const go = () => {
-      const ms = parseDuration(input.value || '25');
+      const ms = parseDuration(input.value.trim() || usual);
       if (!ms) {
         error.setText('Use a time between 1 second and 24 hours, like 25 or 1:30.');
         return;
