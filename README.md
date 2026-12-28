@@ -2,7 +2,9 @@
 
 A calm visual timer for Obsidian. A colored disc shrinks as time passes, so you can see how much is left at a glance while you write.
 
-![The Moments Timer panel in a dark theme](docs/panel-dark.png)
+![Dragging the disc to 25 minutes, then watching it shrink until time is up](docs/moments-timer.gif)
+
+*Sped up: 25 minutes in about 6 seconds.*
 
 It is the Obsidian version of [Moments](https://moments.guacamayalab.com), a free visual timer by [Guacamaya Lab](https://guacamayalab.com).
 
